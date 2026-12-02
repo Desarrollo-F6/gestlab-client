@@ -1,0 +1,84 @@
+# Publica una version en los Releases de GitHub.
+#
+# Se dispara con el push de un tag v<version>, y <version> debe ser
+# EXACTAMENTE la que figura en build.gradle (lo verifica antes de compilar).
+# Si no coincide, el config.xml publicado apuntaria a
+#     https://github.com/Desarrollo-F6/gestlab-client/releases/download/v<version>/GestlabClient.jar
+# y las PCs del laboratorio se bajarian un 404 en silencio, quedandose para
+# siempre en la version instalada.
+#
+# Sube DOS assets al Release, que son los dos archivos que el agente usa:
+#   - GestlabClient.jar  lo que descargan y ejecutan las PCs
+#   - config.xml         lo que leen al arrancar para detectar la actualizacion
+#         (https://github.com/Desarrollo-F6/gestlab-client/releases/latest/download/config.xml)
+#
+# Para publicar:
+#   1. Bump de `version` en build.gradle (y de Version en GenerarInstalador.wxs)
+#   2. git commit -am "..."
+#   3. git tag v<version> && git push origin main --tags
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Sin esto el token no puede crear el Release.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Compilar y publicar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17 (las PCs del laboratorio corren Java 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Gradle wrapper ejecutable
+        # gradlew esta commiteado con modo 100644: sin chmod el runner no
+        # puede lanzarlo.
+        run: chmod +x gradlew
+
+      - name: Verificar que el tag coincide con la version de build.gradle
+        run: |
+          VERSION="$(sed -n "s/^version = '\(.*\)'/\1/p" build.gradle | head -n 1)"
+          echo "build.gradle version = ${VERSION}"
+          echo "tag                   = ${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "::error::El tag '${GITHUB_REF_NAME}' no coincide con v${VERSION}; el config.xml apuntaria a una URL inexistente."
+            exit 1
+          fi
+
+      - name: Compilar, generar config.xml y correr los tests
+        run: ./gradlew shadowJar generarConfigUpdate4j test --no-daemon
+
+      - name: Verificar los assets
+        run: |
+          test -f build/libs/GestlabClient.jar
+          test -f build/config.xml
+          grep -q '<base uri="https://github.com/Desarrollo-F6/gestlab-client/releases/download/v' build/config.xml
+          echo "--- config.xml que se publica ---"
+          cat build/config.xml
+
+      - name: Crear el Release con los dos assets
+        uses: softprops/action-gh-release@v2
+        with:
+          # Tiene que ser un Release normal (ni draft ni prerelease): la URL
+          # releases/latest/download/ solo resuelve al ultimo de ese tipo.
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            build/libs/GestlabClient.jar
+            build/config.xml

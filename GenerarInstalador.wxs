@@ -5,8 +5,11 @@
              Id="*"
              UpgradeCode="c871dfa5-671e-4b68-b715-db8754b23114"
              Language="1033"
-             Version="1.0.0"
+             Version="1.1.0"
              Manufacturer="Gestlab">
+
+        <!-- Debe coincidir con `version` en build.gradle: los updates se
+             publican como tag v<version> y un desfase rompe la actualizacion. -->
 
         <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
         <Media Id="1" Cabinet="gabinete.cab" EmbedCab="yes" />
@@ -32,9 +35,10 @@
                     <!-- Componente Principal: Archivos del Software -->
                     <Component Id="ComponentePrincipal" Guid="a65b32e1-4512-4fbc-bc28-984cd12345ef" Win64="yes">
 
-                        <!-- Archivo JAR principal reconfigurado a un nombre estándar sin sufijo snapshot -->
+                        <!-- Fat jar que produce ./gradlew shadowJar
+                             (archiveFileName en build.gradle). -->
                         <File Id="ArchivoJar"
-                              Source="build/libs/Gestlab-Client-1.0-SNAPSHOT-all.jar"
+                              Source="build/libs/GestlabClient.jar"
                               Name="GestlabClient.jar"
                               KeyPath="yes" />
 

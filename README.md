@@ -35,12 +35,78 @@ al desconectar.
 
 # EJECUTABLE
 
-Para obtener el .jar y ejecutarlo en alguna pc, se debe:
+El punto de entrada del jar es `com.f6.update.GestlabUpdater`, **no** `com.f6.Main`:
+primero consulta si hay version nueva y recien entonces arranca la app.
 
-1.- ir a Project Structure
-2.- ir a Artifacts
-3.- darle a el signo +, luego a JAR y luego en "From modules wih dependencies..."
-4.- en Main Class seleccionar la clase principal (Al haber una sola se selecciona com.f6.Main), luego presionar "OK"
-5.- ir a la pestaña de Gradle, task, shadow, ejecutar shadowajr, eso generara un jar que incluya todas las dependencias
-6.- ir a la ubicacion del JAR (al ser un proyecto en Java Gradle, se debera de dirigirse a la ubicacion: build/libs), es el que al final tiene -all
-7.- LISTO el ejecutable es Gestlab-Client.jar
+```bash
+./gradlew shadowJar
+```
+
+Eso genera **`build/libs/GestlabClient.jar`** (fat jar con todas las dependencias,
+nombre fijo e independiente de la version). Ese es el archivo que se instala en
+las PCs del laboratorio:
+
+```bash
+java -jar build/libs/GestlabClient.jar
+```
+
+En desarrollo, sin consultar GitHub:
+
+```bash
+./gradlew run    # arranca con -Dgestlab.update.disabled=true
+```
+
+Los tests: `./gradlew test`.
+
+# ACTUALIZACIONES AUTOMATICAS (update4j)
+
+Cada PC arranca leyendo el `config.xml` del ultimo Release de GitHub:
+
+```
+https://github.com/Desarrollo-F6/gestlab-client/releases/latest/download/config.xml
+```
+
+Ese `config.xml` declara el Adler32 y el tamanio de `GestlabClient.jar`. El
+agente compara con lo que hay en `%LOCALAPPDATA%\GestlabClient`, baja **solo lo
+que cambio** a un zip y lo instala despues: si la descarga se corta, los
+archivos locales quedan intactos. Luego lanza `com.f6.Main` desde los archivos
+ya actualizados.
+
+**Nunca se queda muerto por una actualizacion:** sin red, sin release, con el
+XML roto o con update4j caido, termina arrancando la version instalada.
+
+`%LOCALAPPDATA%\GestlabClient` es el directorio de updates (por usuario, porque
+Program Files no es escribible). Se puede cambiar con `-Dgestlab.home=<ruta>`.
+
+El jar que quedo en `Program Files` es solo el **bootstrap**: no se actualiza a
+si mismo, actualiza la copia de LOCALAPPDATA. Un cambio en el bootstrap (en
+`GestlabUpdater`) requiere reinstalar el MSI.
+
+## Publicar una version nueva
+
+`version` en `build.gradle` y `Version` en `GenerarInstalador.wxs` deben ser
+iguales y el tag debe ser `v<esa-version>`; el workflow lo verifica y falla si
+hay desfase (si no, el `config.xml` apuntaria a una URL inexistente y las PCs
+se quedarian sin actualizarse en silencio).
+
+```bash
+# 1. Bump de la version en build.gradle y en GenerarInstalador.wxs
+./gradlew test shadowJar generarConfigUpdate4j    # 2. verificar en local
+
+git commit -am "Bump a 1.2.0"
+git tag v1.2.0                                     # 3. tag = v + build.gradle
+git push origin main --tags                        # 4. dispara el Release
+```
+
+El workflow `.github/workflows/release.yml` compila, genera el `config.xml` y
+publica el Release con los dos assets: `GestlabClient.jar` y `config.xml`.
+
+# INSTALADOR
+
+`GenerarInstalador.wxs` compila el MSI (WiX) tomando `build/libs/GestlabClient.jar`:
+
+```bash
+./gradlew shadowJar
+candle GenerarInstalador.wxs
+light GenerarInstalador.wixobj -out GestlabClient.msi
+```
