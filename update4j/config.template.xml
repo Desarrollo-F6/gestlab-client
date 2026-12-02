@@ -1,0 +1,30 @@
+<?xml version="1.1" encoding="UTF-8" standalone="yes"?>
+
+<!--
+  Plantilla del config.xml que leen las PCs para saber si hay version nueva.
+
+  La genera ./gradlew generarConfigUpdate4j -> build/config.xml, que sustituye
+  los marcadores (BASE_URI, ARCHIVO, SIZE, CHECKSUM y VERSION) por los valores
+  de la version que se esta publicando.
+
+  ${gestlab.home} NO se toca aqui: la resuelve update4j en la PC con la
+  propiedad de sistema que define GestlabUpdater antes de leer esto.
+
+  Este archivo es el que se publica como asset del Release en GitHub, bajo la
+  URL fija con la que arranca el agente:
+      https://github.com/Desarrollo-F6/gestlab-client/releases/latest/download/config.xml
+-->
+<configuration>
+    <base uri="@BASE_URI@"/>
+    <properties>
+        <property key="default.launcher.main.class" value="com.f6.Main"/>
+    </properties>
+    <files>
+        <file uri="@ARCHIVO@"
+              path="${gestlab.home}/@ARCHIVO@"
+              size="@SIZE@"
+              checksum="@CHECKSUM@"
+              classpath="true"
+              comment="@VERSION@"/>
+    </files>
+</configuration>

@@ -1,0 +1,6 @@
+[[configurations]]
+id = 'gradle:task:["",":"]:shadowJar'
+name = "Gestlab-Client [shadowJar]"
+kind = "gradle"
+command = 'C:\Users\Manuel Diaz\Proyectos\backend\gestlab-client\gradlew.bat'
+args = ["shadowJar"]

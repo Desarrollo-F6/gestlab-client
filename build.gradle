@@ -5,7 +5,9 @@ plugins {
 }
 
 group = 'com.f6'
-version = '1.0-SNAPSHOT'
+// Debe coincidir con VERSION y con la etiqueta del release (v<version>).
+// El workflow .github/workflows/release.yml lo toma de ahi.
+version = '1.1.0'
 
 repositories {
     mavenCentral()
@@ -19,9 +21,17 @@ dependencies {
     implementation 'io.socket:socket.io-client:2.0.1'
     implementation 'org.json:json:20210307'
 
+    // EyeSpy: recopilacion de informacion del sistema (misma version que el pom
+    // original del proyecto). Java 8 compatible.
+    implementation 'com.github.oshi:oshi-core:5.8.7'
+
     // Logging
     implementation 'org.tinylog:tinylog-api:2.7.0'
     implementation 'org.tinylog:tinylog-impl:2.7.0'
+
+    // Auto-actualizacion desde los Releases de GitHub (config.xml + delta por
+    // checksum Adler32). Requiere Java 9+; las PCs del laboratorio corren Java 17.
+    implementation 'org.update4j:update4j:1.5.9'
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -31,9 +41,10 @@ dependencies {
     mockitoAgent('org.mockito:mockito-core:5.20.0') { transitive = false }
 }
 
-// El cliente se despliega en los laboratorios con Java 8: el bytecode de produccion se mantiene en 8.
+// Las PCs del laboratorio corren Java 17: el bytecode de produccion va en 17
+// (update4j esta compilado para Java 9+, no podria cargarse en 8).
 tasks.named('compileJava') {
-    options.release = 8
+    options.release = 17
     options.encoding = 'UTF-8'
     options.compilerArgs << '-Xlint:-options'
 }
@@ -45,12 +56,69 @@ tasks.named('compileTestJava') {
 }
 
 application {
-    mainClass = 'com.f6.Main'
+    // Mismo punto de entrada que el instalador, para que en desarrollo se
+    // ejercite el mismo camino. Las actualizaciones se apagan con -D.
+    mainClass = 'com.f6.update.GestlabUpdater'
+}
+
+tasks.named('run') {
+    jvmArgs "-Dgestlab.update.disabled=true"
 }
 
 jar {
     manifest {
-        attributes('Main-Class': 'com.f6.Main')
+        attributes('Main-Class': 'com.f6.update.GestlabUpdater')
+    }
+}
+
+// Nombre fijo e independiente de la version: lo usan GenerarInstalador.wxs,
+// el config.xml de update4j y el Release de GitHub. Cambiar la version no
+// rompe el instalador.
+shadowJar {
+    archiveFileName = 'GestlabClient.jar'
+    // El descriptor de modulo de update4j no debe ir en el fat jar: en el
+    // classpath solo genera ruido y en el module path provocaria conflicto.
+    exclude 'module-info.class'
+}
+
+// Genera build/config.xml (lo que las PCs leen para saber si hay version nueva).
+//   ./gradlew generarConfigUpdate4j
+tasks.register('generarConfigUpdate4j') {
+    group = 'distribution'
+    description = 'Genera build/config.xml para update4j a partir de la plantilla.'
+    dependsOn tasks.named('shadowJar')
+
+    def plantilla = file('update4j/config.template.xml')
+    def salida = layout.buildDirectory.file('config.xml')
+
+    inputs.file plantilla
+    inputs.files tasks.named('shadowJar')
+    outputs.file salida
+
+    doLast {
+        def jar = tasks.named('shadowJar').get().archiveFile.get().asFile
+        def checksum = new java.util.zip.Adler32()
+        def buffer = new byte[8192]
+        jar.withInputStream { entrada ->
+            int leidos
+            while ((leidos = entrada.read(buffer)) > 0) {
+                checksum.update(buffer, 0, leidos)
+            }
+        }
+        // update4j guarda el Adler32 en hexadecimal (Long.toHexString).
+        def hex = Long.toHexString(checksum.value)
+
+        def xml = plantilla.getText('UTF-8')
+                .replace('@ARCHIVO@', jar.name)
+                .replace('@SIZE@', String.valueOf(jar.length()))
+                .replace('@CHECKSUM@', hex)
+                .replace('@VERSION@', project.version.toString())
+                .replace('@BASE_URI@', "https://github.com/Desarrollo-F6/gestlab-client/releases/download/v${project.version}/")
+
+        def destino = salida.get().asFile
+        destino.parentFile.mkdirs()
+        destino.setText(xml, 'UTF-8')
+        println "config.xml -> ${destino} (Adler32 ${hex})"
     }
 }
 

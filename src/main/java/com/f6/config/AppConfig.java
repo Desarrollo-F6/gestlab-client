@@ -20,7 +20,10 @@ import org.tinylog.Logger;
  */
 public final class AppConfig {
 
-    public static final String DEFAULT_SERVER_URL = "https://notilab.urbe.edu";
+     public static final String DEFAULT_SERVER_URL = "https://notilab.urbe.edu";
+    //public static final String DEFAULT_SERVER_URL = "http://localhost:3000/";
+    //public static final String DEFAULT_SERVER_URL = "https://xft7m4n3-3000.use2.devtunnels.ms/";
+    
     static final String SYSTEM_PROPERTY = "gestlab.server.url";
     static final String ENV_VARIABLE = "GESTLAB_SERVER_URL";
     static final String FILE_KEY = "server.url";
