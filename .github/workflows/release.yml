@@ -31,6 +31,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Verificar la version
         id: version
@@ -86,4 +87,12 @@ jobs:
             build/libs/GestlabClient.jar
             build/config.xml
             build/GestlabClient-${{ steps.version.outputs.version }}.msi
+          # Tiene que ser un Release normal (ni draft ni prerelease): la URL
+          # releases/latest/download/ solo resuelve al ultimo de ese tipo, y es
+          # la que usa el agente para leer el config.xml.
+          draft: false
+          prerelease: false
+          # Si falta un asset, mejor no publicar un release a medias: las PCs
+          # learian un config.xml cuyo jar no existe.
+          fail_on_unmatched_files: true
           generate_release_notes: true
