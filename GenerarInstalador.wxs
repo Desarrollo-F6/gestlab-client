@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://microsoft.com/wix/2006/wi">
+<!--
+  Instalador de Gestlab Client (WiX 3).
+
+  Compilar desde la raiz del proyecto:
+      candle.exe -nologo -arch x64 GenerarInstalador.wxs -out build\instalador.wixobj
+      light.exe  -nologo build\instalador.wixobj -out build\GestlabClient.msi
+
+  Ojo con el namespace: tiene que ser http://schemas.microsoft.com/wix/2006/wi.
+  El archivo original traia http://microsoft.com/wix/2006/wi (sin "schemas.")
+  y WiX lo rechaza con CNDL0199.
+
+  El Version de Product tiene que coincidir con el archivo VERSION: el
+  workflow de release lo verifica antes de publicar.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
 
     <Product Name="Gestlab Client"
              Id="*"
              UpgradeCode="c871dfa5-671e-4b68-b715-db8754b23114"
              Language="1033"
-             Version="1.0.0"
+             Version="1.1.0"
              Manufacturer="Gestlab">
 
         <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
@@ -15,7 +29,8 @@
         <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una version mas nueva de Gestlab Client." />
 
         <!-- Ruta a javaw.exe. Por defecto System32 (64 bits); sobreescribible:
-             msiexec /i GestlabClient.msi JAVAW="C:\Program Files\Java\jre1.8.0_xxx\bin\javaw.exe" -->
+             msiexec /i GestlabClient.msi JAVAW="C:\Program Files\Eclipse Adoptium\jdk-17.0.13.11-hotspot\bin\javaw.exe"
+             Requiere Java 17 o superior: el agente (y update4j) no arrancan en Java 8. -->
         <Property Id="JAVAW" Secure="yes" />
         <SetProperty Id="JAVAW" Value="[System64Folder]javaw.exe" Before="CostFinalize" Sequence="both">NOT JAVAW</SetProperty>
 
@@ -32,16 +47,20 @@
                     <!-- Componente Principal: Archivos del Software -->
                     <Component Id="ComponentePrincipal" Guid="a65b32e1-4512-4fbc-bc28-984cd12345ef" Win64="yes">
 
-                        <!-- Archivo JAR principal reconfigurado a un nombre estándar sin sufijo snapshot -->
+                        <!-- Archivo JAR principal. Nombre fijo: no cambia con la version
+                             (lo fija shadowJar en build.gradle) para que ni el instalador
+                             ni el config.xml de update4j se rompan al publicar. -->
                         <File Id="ArchivoJar"
-                              Source="build/libs/Gestlab-Client-1.0-SNAPSHOT-all.jar"
+                              Source="build/libs/GestlabClient.jar"
                               Name="GestlabClient.jar"
                               KeyPath="yes" />
 
-
-                        <!-- Acceso directo en el Escritorio -->
+                        <!-- Acceso directo en el Escritorio. Common* porque la
+                             instalacion es perMachine: con DesktopFolder solo lo
+                             veria el usuario que instalo (ICE43/ICE57) y en un
+                             laboratorio lo tienen que ver todos. -->
                         <Shortcut Id="AccesoDirectoEscritorio"
-                                  Directory="DesktopFolder"
+                                  Directory="CommonDesktopFolder"
                                   Name="Gestlab Client"
                                   Target="[JAVAW]"
                                   Arguments="-jar &quot;[APPLICATIONFOLDER]GestlabClient.jar&quot;"
@@ -73,8 +92,8 @@
                 </Directory>
             </Directory>
 
-            <!-- Carpetas del Menú Inicio y Escritorio -->
-            <Directory Id="ProgramMenuFolder">
+            <!-- Carpeta del Menu Inicio de TODOS los usuarios -->
+            <Directory Id="CommonProgramMenuFolder">
                 <Directory Id="ProgramMenuDir" Name="Gestlab Client">
                     <Component Id="ComponenteMenuInicio" Guid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d" Win64="yes">
                         <RemoveFolder Id="BorrarProgramMenuDir" On="uninstall" />
@@ -83,7 +102,9 @@
                 </Directory>
             </Directory>
 
-            <Directory Id="DesktopFolder" Name="Desktop" />
+            <!-- Escritorio de TODOS los usuarios (sin Name: la carpeta estandar
+                 ya trae su nombre localizado) -->
+            <Directory Id="CommonDesktopFolder" />
 
         </Directory>
 

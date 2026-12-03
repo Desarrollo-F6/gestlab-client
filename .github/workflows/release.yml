@@ -1,0 +1,89 @@
+# Compila, testea y publica el Release con el .msi.
+#
+# Se lanza con una etiqueta v<version> (v1.1.0). Falla si la etiqueta,
+# VERSION y el Version del GenerarInstalador.wxs no dicen lo mismo: es la
+# unica forma de que las tres fuentes de verdad no se desincronicen.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  # 3.11.2 es la ultima que acepta el namespace http://microsoft.com/wix/2006/wi
+  # del GenerarInstalador.wxs (3.14 exige schemas.microsoft.com y romperia el
+  # archivo). Si se migra el .wxs al namespace nuevo, subir aqui a wix3141rtm.
+  WIX_URL: https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17 (la version que corren las PCs del laboratorio)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verificar la version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          $etiqueta = "${{ github.ref_name }}"
+          if ($etiqueta -ne "v$version") {
+            throw "La etiqueta '$etiqueta' no coincide con VERSION '$version'. Debe ser 'v$version'."
+          }
+          $wxs = Get-Content GenerarInstalador.wxs -Raw
+          $match = [regex]::Match($wxs, '(?<!Installer)Version="([^"]+)"')
+          if (-not $match.Success) { throw "No se encontro Version= en GenerarInstalador.wxs" }
+          if ($match.Groups[1].Value -ne $version) {
+            throw "GenerarInstalador.wxs dice '$($match.Groups[1].Value)' y VERSION dice '$version'."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Publicando la version $version"
+
+      - name: Compilar y testear
+        shell: pwsh
+        run: ./gradlew.bat build --no-daemon --stacktrace
+
+      - name: Generar GestlabClient.jar y config.xml
+        shell: pwsh
+        run: ./gradlew.bat shadowJar generarConfigUpdate4j --no-daemon --stacktrace
+
+      - name: Instalar WiX 3
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\wix.zip"
+          Invoke-WebRequest -Uri $env:WIX_URL -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\wix" -Force
+
+      - name: Generar el .msi
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $wix = "$env:RUNNER_TEMP\wix"
+          & "$wix\candle.exe" -nologo -arch x64 GenerarInstalador.wxs -out "build\instalador.wixobj"
+          if ($LASTEXITCODE -ne 0) { throw "candle fallo con codigo $LASTEXITCODE" }
+          & "$wix\light.exe" -nologo "build\instalador.wixobj" -out "build\GestlabClient-$v.msi"
+          if ($LASTEXITCODE -ne 0) { throw "light fallo con codigo $LASTEXITCODE" }
+          Get-Item "build\GestlabClient-$v.msi" | Format-List Name, Length
+
+      - name: Publicar el Release
+        uses: softprops/action-gh-release@v2
+        with:
+          # GestlabClient.jar y config.xml son los que descargan las PCs:
+          # el config.xml tiene que quedar publicado SIEMPRE en el mismo release
+          # del jar del que calculo su checksum.
+          files: |
+            build/libs/GestlabClient.jar
+            build/config.xml
+            build/GestlabClient-${{ steps.version.outputs.version }}.msi
+          generate_release_notes: true

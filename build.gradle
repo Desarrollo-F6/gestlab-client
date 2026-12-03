@@ -5,9 +5,10 @@ plugins {
 }
 
 group = 'com.f6'
-// Debe coincidir con VERSION y con la etiqueta del release (v<version>).
-// El workflow .github/workflows/release.yml lo toma de ahi.
-version = '1.1.0'
+// Version unica del proyecto: la define VERSION y la respaldan la etiqueta del
+// release (v<version>), el config.xml de update4j y el GenerarInstalador.wxs.
+// El workflow de release falla si alguna de las tres se desincroniza.
+version = file('VERSION').text.trim()
 
 repositories {
     mavenCentral()
@@ -22,7 +23,7 @@ dependencies {
     implementation 'org.json:json:20210307'
 
     // EyeSpy: recopilacion de informacion del sistema (misma version que el pom
-    // original del proyecto). Java 8 compatible.
+    // original del proyecto).
     implementation 'com.github.oshi:oshi-core:5.8.7'
 
     // Logging

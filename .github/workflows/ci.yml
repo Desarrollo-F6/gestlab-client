@@ -1,0 +1,36 @@
+# Compila y testea en cada push y en cada pull request.
+name: CI
+
+on:
+  push:
+    # Solo ramas: las etiquetas v* las toma release.yml
+    branches: ['**']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17 (la version que corren las PCs del laboratorio)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compilar y testear
+        shell: pwsh
+        run: ./gradlew.bat build --no-daemon --stacktrace
+
+      - name: Generar el config.xml de update4j
+        shell: pwsh
+        run: ./gradlew.bat shadowJar generarConfigUpdate4j --no-daemon --stacktrace
+
+      - name: Subir los reportes de test si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/reports/tests/

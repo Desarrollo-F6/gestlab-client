@@ -40,6 +40,10 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### Maven (los originales de EyeSpy viven en src/utils) ###
+target/
+### update4j: solo se versiona la plantilla, el config.xml generado va a build/ ###
+update4j/config.xml
 ### Artefactos generados / binarios (no versionar) ###
 *.msi
 *.wixobj
