@@ -19,7 +19,7 @@
              Id="*"
              UpgradeCode="c871dfa5-671e-4b68-b715-db8754b23114"
              Language="1033"
-             Version="1.1.1"
+             Version="1.1.2"
              Manufacturer="Gestlab">
 
         <!-- Debe coincidir con `version` en build.gradle: los updates se
@@ -37,13 +37,32 @@
         <Property Id="JAVAW" Secure="yes" />
         <SetProperty Id="JAVAW" Value="[System64Folder]javaw.exe" Before="CostFinalize" Sequence="both">NOT JAVAW</SetProperty>
 
+        <!-- Carpeta de instalacion. Por defecto la ubicacion normal
+             ([ProgramFiles64Folder]GestlabClient); se puede cambiar para
+             instalarla en la particion ThawSpace de DeepFreeze (la que no se
+             congela), cuya letra no es fija:
+                 msiexec /i GestlabClient.msi GESTLABFOLDER="D:\GestlabClient"
+             Si no se pasa, se usa la ubicacion normal. Tiene que ir antes de
+             CostFinalize, que es cuando MSI resuelve el arbol de carpetas. -->
+        <Property Id="GESTLABFOLDER" Secure="yes" />
+        <SetProperty Id="GESTLABFOLDER"
+                     Value="[ProgramFiles64Folder]GestlabClient"
+                     Before="CostFinalize"
+                     Sequence="both">NOT GESTLABFOLDER</SetProperty>
+        <CustomAction Id="PonerCarpetaInstalacion"
+                      Property="APPLICATIONFOLDER"
+                      Value="[GESTLABFOLDER]"
+                      Execute="immediate"
+                      Return="check" />
+
         <!-- Icono oficial para la ventana de Agregar/Quitar programas de Windows -->
         <Icon Id="IconoApp" SourceFile="icon.ico" />
         <Property Id="ARPPRODUCTICON" Value="IconoApp" />
 
         <Directory Id="TARGETDIR" Name="SourceDir">
 
-            <!-- Instalación en C:\Program Files\GestlabClient (64 bits) -->
+            <!-- Carpeta de instalacion: por defecto C:\Program Files\GestlabClient
+                 (64 bits); se cambia con GESTLABFOLDER, ver arriba. -->
             <Directory Id="ProgramFiles64Folder">
                 <Directory Id="APPLICATIONFOLDER" Name="GestlabClient">
 
@@ -116,6 +135,13 @@
             <ComponentRef Id="ComponenteMenuInicio" />
             <ComponentRef Id="ComponenteStartup" />
         </Feature>
+
+        <!-- El SetProperty de arriba ya se programa el solo antes de
+             CostFinalize; aqui solo anclamos la copia justo detras, para que
+             APPLICATIONFOLDER no coja la propiedad todavia vacia. -->
+        <InstallExecuteSequence>
+            <Custom Action="PonerCarpetaInstalacion" After="SetGESTLABFOLDER" />
+        </InstallExecuteSequence>
 
     </Product>
 </Wix>
