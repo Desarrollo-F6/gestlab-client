@@ -4,8 +4,10 @@ import java.awt.Image;
 import java.awt.SystemTray;
 import java.awt.Toolkit;
 import java.awt.TrayIcon;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URL;
+import java.util.jar.Manifest;
 
 import javax.swing.JOptionPane;
 
@@ -24,6 +26,11 @@ public class Main {
 
     public static void main(String[] args) {
         try {
+            Logger.info("Gestlab Client {} en {} (Java {})",
+                    versionDelAgente(),
+                    System.getProperty("os.name"),
+                    System.getProperty("java.version"));
+
             if (!installTrayIcon()) {
                 return;
             }
@@ -61,9 +68,40 @@ public class Main {
 
         TrayIcon trayIcon = new TrayIcon(image, "Gestlab Client");
         trayIcon.setImageAutoSize(true);
-        trayIcon.setToolTip("Gestlab Client - esperando ordenes del servidor");
+        trayIcon.setToolTip("Gestlab Client " + versionDelAgente()
+                + " - esperando ordenes del servidor");
         SystemTray.getSystemTray().add(trayIcon);
         Logger.info("Activado el SystemTray");
         return true;
+    }
+
+    /**
+     * Version escrita en el manifest por Gradle ({@code Implementation-Version}).
+     *
+     * <p>Se lee del manifest y no de {@code Package.getImplementationVersion()}
+     * porque el agente arranca desde un {@code URLClassLoader} que monta update4j
+     * al actualizar: la version tiene que salir del jar que se acaba de instalar,
+     * no de la copia que estuviera en memoria.</p>
+     *
+     * <p>{@code "desconocida"} es un valor valido: un manifest incompleto jamas
+     * debe impedir que el agente arranque.</p>
+     */
+    static String versionDelAgente() {
+        try {
+            URL manifiesto = Main.class.getResource("/META-INF/MANIFEST.MF");
+            if (manifiesto != null) {
+                try (InputStream entrada = manifiesto.openStream()) {
+                    String version = new Manifest(entrada)
+                            .getMainAttributes()
+                            .getValue("Implementation-Version");
+                    if (version != null && !version.isBlank()) {
+                        return version.trim();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Logger.debug(e, "No se pudo leer Implementation-Version del manifest");
+        }
+        return "desconocida";
     }
 }

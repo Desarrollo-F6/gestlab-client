@@ -69,6 +69,10 @@ tasks.named('run') {
 jar {
     manifest {
         attributes('Main-Class': 'com.f6.update.GestlabUpdater')
+        // La version viaja dentro del jar para que el agente pueda decir en el
+        // log y en el tooltip de la bandeja que version esta corriendo. Sin esto
+        // no hay forma de saber, en una PC del labo, si la actualizacion llego.
+        attributes('Implementation-Version': version)
     }
 }
 
@@ -80,6 +84,12 @@ shadowJar {
     // El descriptor de modulo de update4j no debe ir en el fat jar: en el
     // classpath solo genera ruido y en el module path provocaria conflicto.
     exclude 'module-info.class'
+    manifest {
+        // Se repite aqui a proposito: es el jar que se publica y el que instala
+        // el MSI, asi que es el manifest del que de verdad se lee la version.
+        attributes('Main-Class': 'com.f6.update.GestlabUpdater')
+        attributes('Implementation-Version': version)
+    }
 }
 
 // Genera build/config.xml (lo que las PCs leen para saber si hay version nueva).

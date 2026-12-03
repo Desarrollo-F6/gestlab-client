@@ -19,7 +19,7 @@
              Id="*"
              UpgradeCode="c871dfa5-671e-4b68-b715-db8754b23114"
              Language="1033"
-             Version="1.1.0"
+             Version="1.1.1"
              Manufacturer="Gestlab">
 
         <!-- Debe coincidir con `version` en build.gradle: los updates se
