@@ -84,6 +84,14 @@ shadowJar {
 
 // Genera build/config.xml (lo que las PCs leen para saber si hay version nueva).
 //   ./gradlew generarConfigUpdate4j
+//
+// INVARIENTE: el config.xml describe al jar con el que se genero (size +
+// checksum Adler32). Si el jar vuelve a compilarse despues, esos dos valores
+// quedan viejos y update4j rechaza la descarga en la PC sin avisar: el agente
+// se quedaria para siempre en la version instalada, pensando que ya esta al dia.
+// Por eso shadowJar es un input de esta tarea, y por eso el Release sube el jar
+// y el config.xml juntos, generados en el MISMO build (ver fail_on_unmatched_files
+// en .github/workflows/release.yml). Nunca publicar uno sin el otro.
 tasks.register('generarConfigUpdate4j') {
     group = 'distribution'
     description = 'Genera build/config.xml para update4j a partir de la plantilla.'
